@@ -1,4 +1,4 @@
-// order.controller.js
+// order.routes.js
 import express from "express";
 import * as orders from "./order.controller.js";
 import { validate } from "../../middleware/validate.js";
@@ -22,7 +22,7 @@ orderRouter
     validate(validateCreateOrder),
     orders.createOrder,
   )
-  .get(protectedRoute, allowTo("admin"), orders.getUserOrders);
+  .get(protectedRoute, allowTo("admin", "user"), orders.getUserOrders);
 
 orderRouter
   .route("/:id")

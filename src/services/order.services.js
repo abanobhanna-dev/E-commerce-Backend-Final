@@ -71,45 +71,42 @@ const createOrderService = async (userId, shippingAddress) => {
   }
 };
 
-const getOrderService = async (id,userId) => {
+const getOrderService = async (id, user) => {
   const filter = {
     _id: id,
     isDeleted: false,
   };
 
   if (user.role !== "admin") {
-    filter.userId = userId._id;
+    filter.userId = user._id;
   }
 
   const order = await orderModel.findOne(filter);
-
-  if (!order)
-    throw new AppError("Order not found", 404);
-
+  if (!order) throw new AppError("Order not found", 404);
   return order;
 };
 
-const updateOrderService = async (id,status) => {
-    const order = await orderModel.findById(id);
-    if (!order) throw new AppError("Order not found", 404);
-    order.status = status;
-    if (status === "paid") {
-      order.paidAt = Date.now();
-    }
-    if (status === "delivered") {
-      order.deliveredAt = Date.now();
-    }
-  
-    await order.save();
-    return order;
+const updateOrderService = async (id, status) => {
+  const order = await orderModel.findById(id);
+  if (!order) throw new AppError("Order not found", 404);
+  order.status = status;
+  if (status === "paid") {
+    order.paidAt = Date.now();
+  }
+  if (status === "delivered") {
+    order.deliveredAt = Date.now();
+  }
+
+  await order.save();
+  return order;
 };
 
 const deleteOrderService = async (id) => {
-    const order = await orderModel.findById(id);
-        if (order.isDeleted === true) throw new AppError("Order not found", 404);
-        order.isDeleted = true;
-        await order.save();
-        return order;
+  const order = await orderModel.findById(id);
+  if (order.isDeleted === true) throw new AppError("Order not found", 404);
+  order.isDeleted = true;
+  await order.save();
+  return order;
 };
 
 const cancelOrderService = async (id, userId) => {
@@ -126,23 +123,21 @@ const cancelOrderService = async (id, userId) => {
     }
 
     if (order.status !== "pending") {
-      throw new AppError("Only pending orders can be cancelled",400);
+      throw new AppError("Only pending orders can be cancelled", 400);
     }
 
     order.status = "cancelled";
-    await order.save({ session }); 
+    await order.save({ session });
 
     for (let item of order.orderItems) {
       await productModel.findByIdAndUpdate(
         item.productId,
         { $inc: { stock: item.quantity } },
-        { session }
+        { session },
       );
     }
 
-    const user = await userModel
-      .findById(userId)
-      .session(session); 
+    const user = await userModel.findById(userId).session(session);
 
     user.cancelCount += 1;
 
@@ -150,7 +145,7 @@ const cancelOrderService = async (id, userId) => {
       user.isBlocked = true;
     }
 
-    await user.save({ session }); 
+    await user.save({ session });
 
     await session.commitTransaction();
     session.endSession();
@@ -163,9 +158,9 @@ const cancelOrderService = async (id, userId) => {
   }
 };
 export {
-   createOrderService,
-   getOrderService,
-   updateOrderService,
-   deleteOrderService,
-   cancelOrderService
-   };
+  createOrderService,
+  getOrderService,
+  updateOrderService,
+  deleteOrderService,
+  cancelOrderService,
+};
