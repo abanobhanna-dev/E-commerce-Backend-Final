@@ -272,11 +272,11 @@ const sanitizeReplyText = (text) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-const buildFallbackReply = (products, isArabic) => {
-  if (!products.length) {
+const buildFallbackReply = (products, isArabic, isExactMatch = true) => {
+  if (!products.length || !isExactMatch) {
     return isArabic
-      ? "عذراً، لا توجد منتجات مطابقة لطلبك حالياً."
-      : "Sorry, no matching products are currently available.";
+      ? "عذراً، هذا المنتج غير متوفر حالياً في متجر FreshCart. يمكنك سؤالي عن المنتجات المتوفرة مثل اللابتوبات، الهواتف، السماعات، أو المنتجات ضمن ميزانية محددة."
+      : "Sorry, this item is not currently available in FreshCart. Ask me about available laptops, phones, headphones, or items within a specific budget.";
   }
 
   const lines = products.slice(0, 4).map((p) => {
@@ -285,18 +285,20 @@ const buildFallbackReply = (products, isArabic) => {
       typeof p.stock === "number"
         ? p.stock > 0
           ? isArabic
-            ? `متوفر (${p.stock} قطعة)`
-            : `In stock (${p.stock})`
+            ? `متوفر ${p.stock} قطعة`
+            : `In stock: ${p.stock}`
           : isArabic
             ? "غير متوفر حالياً"
             : "Out of stock"
         : "";
-    return `- ${p.title}: ${price} EGP ${stockText ? `(${stockText})` : ""}`;
+    return stockText
+      ? `- ${p.title}: ${price} EGP (${stockText})`
+      : `- ${p.title}: ${price} EGP`;
   });
 
   return isArabic
-    ? `إليك أبرز المنتجات المطابقة المتوفرة في المتجر:\n${lines.join("\n")}`
-    : `Here are the top matching products available in our store:\n${lines.join("\n")}`;
+    ? `إليك المنتجات المتوفرة المطابقة لطلبك:\n${lines.join("\n")}`
+    : `Here are the matching products available in our store:\n${lines.join("\n")}`;
 };
 
 export const sendChatMessage = async (req, res, next) => {
@@ -332,7 +334,68 @@ export const sendChatMessage = async (req, res, next) => {
     );
     const hasSpecificIntent = intentMatched !== null;
 
-    let candidateProducts = hasSpecificIntent ? intentMatched : allProducts;
+    const stopWords = new Set([
+      "عايز",
+      "عاوز",
+      "محتاج",
+      "رشح",
+      "لي",
+      "ليه",
+      "منتج",
+      "منتجات",
+      "متوفر",
+      "متوفرة",
+      "سعر",
+      "بكام",
+      "في",
+      "من",
+      "على",
+      "عن",
+      "او",
+      "أو",
+      "و",
+      "the",
+      "a",
+      "an",
+      "for",
+      "me",
+      "show",
+      "find",
+      "want",
+      "need",
+    ]);
+
+    const queryTokens = cleanText
+      .toLowerCase()
+      .replace(/[^\u0600-\u06FFa-z0-9\s]/gi, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 2 && !stopWords.has(w));
+
+    const keywordMatches = allProducts.filter((p) => {
+      const hay = `${p.title || ""} ${p.description || ""} ${
+        categoryMap.get(String(p.category || p.categories || "")) || ""
+      } ${brandMap.get(String(p.brand || "")) || ""}`.toLowerCase();
+      return queryTokens.some((tok) => hay.includes(tok));
+    });
+
+    const hasDirectKeywordMatch =
+      queryTokens.length > 0 && keywordMatches.length > 0;
+    const isGenuineMatch =
+      hasSpecificIntent || maxPrice !== null || hasDirectKeywordMatch;
+
+    if (!isGenuineMatch) {
+      return res.status(200).json({
+        status: "success",
+        reply: buildFallbackReply([], isArabic, false),
+        suggestedProducts: [],
+      });
+    }
+
+    let candidateProducts = hasSpecificIntent
+      ? intentMatched
+      : hasDirectKeywordMatch
+        ? keywordMatches
+        : allProducts;
 
     if (maxPrice !== null) {
       candidateProducts = candidateProducts.filter(
@@ -341,7 +404,7 @@ export const sendChatMessage = async (req, res, next) => {
     }
 
     if (
-      (hasSpecificIntent || maxPrice !== null) &&
+      (hasSpecificIntent || maxPrice !== null || hasDirectKeywordMatch) &&
       candidateProducts.length === 0
     ) {
       let noMatchReply;
@@ -349,10 +412,10 @@ export const sendChatMessage = async (req, res, next) => {
         noMatchReply = isArabic
           ? `عذراً، لا توجد منتجات مطابقة لطلبك بسعر ${maxPrice.toLocaleString()} جنيه أو أقل حالياً في المتجر.`
           : `Sorry, no matching products under ${maxPrice.toLocaleString()} EGP are currently available in our store.`;
-      } else if (hasSpecificIntent) {
+      } else if (hasSpecificIntent || hasDirectKeywordMatch) {
         noMatchReply = isArabic
-          ? "عذراً، هذا النوع من المنتجات غير متوفر حالياً في متجر FreshCart."
-          : "Sorry, this type of product is not currently available in FreshCart.";
+          ? "عذراً، هذا المنتج غير متوفر حالياً في متجر FreshCart."
+          : "Sorry, this product is not currently available in FreshCart.";
       } else {
         noMatchReply = isArabic
           ? `عذراً، لا توجد منتجات متوفرة بسعر ${maxPrice.toLocaleString()} جنيه أو أقل حالياً.`
@@ -438,7 +501,7 @@ ${cleanText}
     } catch (aiErr) {
       console.error("Chat AI fallback triggered:", aiErr?.message || aiErr);
       finalProducts = candidateProducts.slice(0, 4);
-      cleanReply = buildFallbackReply(finalProducts, isArabic);
+      cleanReply = buildFallbackReply(finalProducts, isArabic, true);
     }
 
     if (finalProducts.length === 0 && candidateProducts.length > 0) {
@@ -446,7 +509,7 @@ ${cleanText}
     }
 
     if (!cleanReply) {
-      cleanReply = buildFallbackReply(finalProducts, isArabic);
+      cleanReply = buildFallbackReply(finalProducts, isArabic, true);
     }
 
     return res.status(200).json({
