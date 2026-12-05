@@ -54,7 +54,7 @@ const categoriesData = [
 const brandsData = [
   {
     name: "Samsung",
-    logo: "https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?w=400",
+    logo: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400",
   },
   {
     name: "Apple",
@@ -116,12 +116,12 @@ const couponsData = [
 ];
 
 const rawProducts = [
-  // --- Electronics: Smartphones ---
+  // --- Electronics: Smartphones (أسعار بالجنيه المصري) ---
   {
     title: "Samsung Galaxy S24 Ultra 5G",
     desc: "Flagship smartphone with titanium frame, AMOLED display, and pro-grade quad camera system.",
-    price: 1199,
-    disc: 1049,
+    price: 54999,
+    disc: 49999,
     rate: 4.9,
     count: 85,
     stock: 30,
@@ -134,8 +134,8 @@ const rawProducts = [
   {
     title: "Samsung Galaxy S24 Plus 256GB",
     desc: "High-speed smartphone with bright QHD display, fast charging, and AI camera tools.",
-    price: 999,
-    disc: 879,
+    price: 42500,
+    disc: 38900,
     rate: 4.7,
     count: 44,
     stock: 35,
@@ -148,8 +148,8 @@ const rawProducts = [
   {
     title: "Samsung Galaxy A55 5G Dual SIM",
     desc: "Mid-range powerhouse with smooth 120Hz display, long battery life, and water resistance.",
-    price: 449,
-    disc: 389,
+    price: 19800,
+    disc: 17900,
     rate: 4.5,
     count: 62,
     stock: 50,
@@ -162,8 +162,8 @@ const rawProducts = [
   {
     title: "Samsung Galaxy Z Flip 6 Foldable",
     desc: "Compact foldable smartphone with flex window cover screen and flagship processor.",
-    price: 1099,
-    disc: 949,
+    price: 48000,
+    disc: 44500,
     rate: 4.6,
     count: 31,
     stock: 18,
@@ -174,10 +174,24 @@ const rawProducts = [
     img: "https://images.unsplash.com/photo-1585060544812-6b45742d762f?w=800",
   },
   {
+    title: "Samsung Galaxy A35 5G 128GB",
+    desc: "Sleek everyday smartphone with Super AMOLED screen, 50MP OIS camera, and 5000mAh battery.",
+    price: 14900,
+    disc: 13500,
+    rate: 4.5,
+    count: 54,
+    stock: 45,
+    sold: 28,
+    cat: "Electronics",
+    sub: "Smartphones",
+    brand: "Samsung",
+    img: "https://images.unsplash.com/photo-1567581935884-3349723552ca?w=800",
+  },
+  {
     title: "Apple iPhone 16 Pro Max 256GB",
     desc: "Pro titanium smartphone with A18 Pro chip, 4K video recording, and all-day battery.",
-    price: 1299,
-    disc: 1199,
+    price: 68500,
+    disc: 64900,
     rate: 4.9,
     count: 94,
     stock: 22,
@@ -190,8 +204,8 @@ const rawProducts = [
   {
     title: "Apple iPhone 16 Standard 128GB",
     desc: "Sleek aluminum iPhone with vibrant OLED screen, action button, and dual camera.",
-    price: 899,
-    disc: 829,
+    price: 46500,
+    disc: 43900,
     rate: 4.8,
     count: 57,
     stock: 40,
@@ -204,8 +218,8 @@ const rawProducts = [
   {
     title: "Apple iPhone 15 Plus Blue Edition",
     desc: "Large-screen iPhone offering extended battery life, Dynamic Island, and USB-C charging.",
-    price: 799,
-    disc: 719,
+    price: 41000,
+    disc: 38200,
     rate: 4.7,
     count: 48,
     stock: 28,
@@ -218,8 +232,8 @@ const rawProducts = [
   {
     title: "Sony Xperia 1 VI Flagship Phone",
     desc: "Creator-focused smartphone with ZEISS optics, 4K HDR OLED display, and pro audio.",
-    price: 1149,
-    disc: 999,
+    price: 51000,
+    disc: 47500,
     rate: 4.5,
     count: 19,
     stock: 15,
@@ -234,8 +248,8 @@ const rawProducts = [
   {
     title: "Apple MacBook Air M3 13-Inch",
     desc: "Ultra-thin laptop engineered for silent performance, fast coding, and 18-hour battery.",
-    price: 1099,
-    disc: 979,
+    price: 58000,
+    disc: 54500,
     rate: 4.9,
     count: 72,
     stock: 25,
@@ -248,8 +262,8 @@ const rawProducts = [
   {
     title: "Apple MacBook Pro 14 M3 Pro",
     desc: "Workstation laptop with Liquid Retina XDR display, active cooling, and studio mics.",
-    price: 1999,
-    disc: 1829,
+    price: 92000,
+    disc: 87500,
     rate: 4.9,
     count: 49,
     stock: 14,
@@ -260,10 +274,24 @@ const rawProducts = [
     img: "https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?w=800",
   },
   {
+    title: "Apple iPad Air M2 11-Inch Wi-Fi",
+    desc: "Lightweight tablet powered by Apple M2 chip for studying, note-taking, and creative work.",
+    price: 31500,
+    disc: 29200,
+    rate: 4.8,
+    count: 41,
+    stock: 30,
+    sold: 22,
+    cat: "Electronics",
+    sub: "Laptops & Computers",
+    brand: "Apple",
+    img: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=800",
+  },
+  {
     title: "Dell XPS 15 OLED Developer Laptop",
     desc: "Premium aluminum laptop with Intel Core i7, 32GB RAM, and color-accurate OLED screen.",
-    price: 1699,
-    disc: 1499,
+    price: 76000,
+    disc: 71500,
     rate: 4.7,
     count: 38,
     stock: 20,
@@ -276,8 +304,8 @@ const rawProducts = [
   {
     title: "Dell Inspiron 16 Plus Productivity",
     desc: "Large-display laptop built for multitasking, business analytics, and smooth daily workflows.",
-    price: 949,
-    disc: 819,
+    price: 41500,
+    disc: 38500,
     rate: 4.4,
     count: 29,
     stock: 32,
@@ -288,10 +316,38 @@ const rawProducts = [
     img: "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=800",
   },
   {
+    title: "Dell G15 Gaming Laptop RTX 4060",
+    desc: "High-refresh gaming and engineering laptop with Core i7 processor and dedicated graphics.",
+    price: 53000,
+    disc: 49500,
+    rate: 4.6,
+    count: 47,
+    stock: 19,
+    sold: 21,
+    cat: "Electronics",
+    sub: "Laptops & Computers",
+    brand: "Dell",
+    img: "https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=800",
+  },
+  {
+    title: "Dell UltraSharp 27 4K USB-C Monitor",
+    desc: "IPS Black 4K productivity monitor with 90W USB-C hub and ergonomic adjustable stand.",
+    price: 24500,
+    disc: 22400,
+    rate: 4.8,
+    count: 33,
+    stock: 24,
+    sold: 14,
+    cat: "Electronics",
+    sub: "Laptops & Computers",
+    brand: "Dell",
+    img: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=800",
+  },
+  {
     title: "Samsung Galaxy Book4 Pro 360",
     desc: "Convertible 2-in-1 touchscreen laptop with S-Pen support and vivid AMOLED panel.",
-    price: 1449,
-    disc: 1279,
+    price: 64000,
+    disc: 59900,
     rate: 4.6,
     count: 22,
     stock: 16,
@@ -304,8 +360,8 @@ const rawProducts = [
   {
     title: "Logitech MX Master 3S Wireless Mouse",
     desc: "Ergonomic productivity mouse with quiet clicks, MagSpeed scroll wheel, and USB-C.",
-    price: 99,
-    disc: 84,
+    price: 4800,
+    disc: 4250,
     rate: 4.8,
     count: 112,
     stock: 65,
@@ -318,8 +374,8 @@ const rawProducts = [
   {
     title: "Logitech MX Keys S Mechanical Keyboard",
     desc: "Low-profile backlit wireless keyboard designed for fast typing and multi-device switching.",
-    price: 119,
-    disc: 99,
+    price: 5600,
+    disc: 4950,
     rate: 4.7,
     count: 68,
     stock: 45,
@@ -329,13 +385,27 @@ const rawProducts = [
     brand: "Logitech",
     img: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800",
   },
+  {
+    title: "Logitech C920s HD Pro Webcam",
+    desc: "Full HD 1080p streaming and meeting webcam with auto light correction and privacy shutter.",
+    price: 3400,
+    disc: 2950,
+    rate: 4.6,
+    count: 58,
+    stock: 40,
+    sold: 27,
+    cat: "Electronics",
+    sub: "Laptops & Computers",
+    brand: "Logitech",
+    img: "https://images.unsplash.com/photo-1587826080692-f439cd0b70da?w=800",
+  },
 
   // --- Electronics: Audio & Gaming ---
   {
     title: "Sony WH-1000XM5 Noise Canceling",
     desc: "Over-ear wireless headphones with industry-leading noise cancellation and 30-hour battery.",
-    price: 399,
-    disc: 339,
+    price: 16500,
+    disc: 14900,
     rate: 4.8,
     count: 91,
     stock: 40,
@@ -348,8 +418,8 @@ const rawProducts = [
   {
     title: "Sony PlayStation 5 Slim Console",
     desc: "Next-gen gaming console with 1TB ultra-fast SSD, haptic DualSense controller, and 4K HDR.",
-    price: 499,
-    disc: 459,
+    price: 26500,
+    disc: 24800,
     rate: 4.9,
     count: 130,
     stock: 25,
@@ -360,10 +430,24 @@ const rawProducts = [
     img: "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?w=800",
   },
   {
+    title: "Sony DualSense Wireless Controller",
+    desc: "Official PS5 wireless controller featuring adaptive triggers and immersive haptic feedback.",
+    price: 3800,
+    disc: 3450,
+    rate: 4.8,
+    count: 84,
+    stock: 50,
+    sold: 49,
+    cat: "Electronics",
+    sub: "Audio & Gaming",
+    brand: "Sony",
+    img: "https://images.unsplash.com/photo-1592840496694-26d035b52b48?w=800",
+  },
+  {
     title: "Apple AirPods Pro 2nd Generation",
     desc: "Active noise-canceling wireless earbuds with adaptive transparency and MagSafe case.",
-    price: 249,
-    disc: 215,
+    price: 11800,
+    disc: 10600,
     rate: 4.8,
     count: 105,
     stock: 55,
@@ -376,8 +460,8 @@ const rawProducts = [
   {
     title: "Samsung Galaxy Buds3 Pro Wireless",
     desc: "Hi-Fi dual-amp wireless earbuds with adaptive ANC and comfortable ergonomic fit.",
-    price: 229,
-    disc: 189,
+    price: 9200,
+    disc: 8100,
     rate: 4.5,
     count: 37,
     stock: 48,
@@ -390,8 +474,8 @@ const rawProducts = [
   {
     title: "Logitech G Pro X Superlight Gaming",
     desc: "Ultra-lightweight esports wireless gaming mouse with HERO 25K precision sensor.",
-    price: 149,
-    disc: 125,
+    price: 6800,
+    disc: 5950,
     rate: 4.8,
     count: 79,
     stock: 38,
@@ -406,8 +490,8 @@ const rawProducts = [
   {
     title: "Zara Olive Green Overshirt Jacket",
     desc: "Structured cotton-twill casual overshirt ideal for clean layered smart-casual outfits.",
-    price: 89,
-    disc: 69,
+    price: 2450,
+    disc: 1990,
     rate: 4.6,
     count: 34,
     stock: 42,
@@ -420,8 +504,8 @@ const rawProducts = [
   {
     title: "Zara Tailored Beige Chino Trousers",
     desc: "Slim-tapered stretch cotton chinos offering clean lines and all-day wearing comfort.",
-    price: 69,
-    disc: 55,
+    price: 1850,
+    disc: 1490,
     rate: 4.5,
     count: 41,
     stock: 50,
@@ -434,8 +518,8 @@ const rawProducts = [
   {
     title: "Zara Minimalist Heavyweight Hoodie",
     desc: "Soft brushed fleece pullover hoodie in neutral heather grey for everyday street style.",
-    price: 65,
-    disc: 49,
+    price: 1750,
+    disc: 1390,
     rate: 4.7,
     count: 53,
     stock: 45,
@@ -448,8 +532,8 @@ const rawProducts = [
   {
     title: "Nike Sportswear Club Fleece Crew",
     desc: "Classic athletic crewneck sweatshirt crafted from soft cotton-blend fleece.",
-    price: 70,
-    disc: 56,
+    price: 2200,
+    disc: 1850,
     rate: 4.6,
     count: 39,
     stock: 60,
@@ -462,8 +546,8 @@ const rawProducts = [
   {
     title: "Adidas Originals 3-Stripes Track Top",
     desc: "Retro-inspired zip track jacket with ribbed cuffs and iconic sleeve detailing.",
-    price: 85,
-    disc: 68,
+    price: 2650,
+    disc: 2190,
     rate: 4.7,
     count: 46,
     stock: 35,
@@ -478,8 +562,8 @@ const rawProducts = [
   {
     title: "Zara Linen Blend Relaxed Blazer",
     desc: "Lightweight tailored blazer with clean lapels suitable for office and evening wear.",
-    price: 119,
-    disc: 95,
+    price: 3200,
+    disc: 2690,
     rate: 4.6,
     count: 28,
     stock: 30,
@@ -492,8 +576,8 @@ const rawProducts = [
   {
     title: "Zara High-Waist Wide Leg Trousers",
     desc: "Flowy pleated trousers with flattering silhouette and breathable woven fabric.",
-    price: 75,
-    disc: 59,
+    price: 1950,
+    disc: 1590,
     rate: 4.5,
     count: 33,
     stock: 38,
@@ -506,8 +590,8 @@ const rawProducts = [
   {
     title: "Nike Sportswear Phoenix Fleece",
     desc: "Oversized cozy fleece hoodie with dropped shoulders and ribbed hem finish.",
-    price: 80,
-    disc: 64,
+    price: 2400,
+    disc: 1980,
     rate: 4.8,
     count: 52,
     stock: 44,
@@ -520,8 +604,8 @@ const rawProducts = [
   {
     title: "Adidas Essentials Cotton Tee Dress",
     desc: "Relaxed everyday t-shirt dress made from soft organic cotton jersey.",
-    price: 55,
-    disc: 42,
+    price: 1650,
+    disc: 1320,
     rate: 4.4,
     count: 24,
     stock: 48,
@@ -536,8 +620,8 @@ const rawProducts = [
   {
     title: "IKEA Modern L-Shape Sectional Sofa",
     desc: "Spacious contemporary fabric sectional sofa with supportive cushions for modern living rooms.",
-    price: 890,
-    disc: 759,
+    price: 28500,
+    disc: 24900,
     rate: 4.7,
     count: 26,
     stock: 12,
@@ -550,8 +634,8 @@ const rawProducts = [
   {
     title: "IKEA Minimalist Oak Study Desk",
     desc: "Clean Scandinavian wooden desk with cable management tray for home office setups.",
-    price: 249,
-    disc: 209,
+    price: 6800,
+    disc: 5900,
     rate: 4.6,
     count: 35,
     stock: 22,
@@ -564,8 +648,8 @@ const rawProducts = [
   {
     title: "IKEA Ergonomic Mesh Office Chair",
     desc: "Breathable lumbar-support desk chair engineered for long coding and study sessions.",
-    price: 199,
-    disc: 165,
+    price: 5400,
+    disc: 4650,
     rate: 4.5,
     count: 47,
     stock: 28,
@@ -578,8 +662,8 @@ const rawProducts = [
   {
     title: "IKEA Velvet Accent Lounge Armchair",
     desc: "Plush accent armchair with matte black legs adding warmth to bedrooms and lounges.",
-    price: 320,
-    disc: 269,
+    price: 8900,
+    disc: 7600,
     rate: 4.7,
     count: 19,
     stock: 15,
@@ -594,8 +678,8 @@ const rawProducts = [
   {
     title: "IKEA Ceramic Ambient Table Lamp",
     desc: "Warm minimalist bedside and desk lamp with matte ceramic base and soft fabric shade.",
-    price: 59,
-    disc: 45,
+    price: 1450,
+    disc: 1150,
     rate: 4.6,
     count: 43,
     stock: 55,
@@ -608,8 +692,8 @@ const rawProducts = [
   {
     title: "IKEA Matte Stoneware Dinnerware Set",
     desc: "16-piece scratch-resistant stoneware plates and bowls set in neutral modern tones.",
-    price: 79,
-    disc: 62,
+    price: 2100,
+    disc: 1750,
     rate: 4.5,
     count: 31,
     stock: 40,
@@ -622,8 +706,8 @@ const rawProducts = [
   {
     title: "Samsung Smart Microwave Oven 32L",
     desc: "Ceramic enamel interior microwave with quick defrost, eco mode, and sleek black glass.",
-    price: 189,
-    disc: 159,
+    price: 7800,
+    disc: 6950,
     rate: 4.6,
     count: 38,
     stock: 24,
@@ -633,13 +717,27 @@ const rawProducts = [
     brand: "Samsung",
     img: "https://images.unsplash.com/photo-1574269909862-7e1d70bb8078?w=800",
   },
+  {
+    title: "Samsung 55-Inch Crystal UHD 4K Smart TV",
+    desc: "Ultra-slim 4K smart television with HDR10+, PurColor technology, and built-in streaming apps.",
+    price: 23500,
+    disc: 21200,
+    rate: 4.8,
+    count: 66,
+    stock: 18,
+    sold: 27,
+    cat: "Home & Living",
+    sub: "Kitchen & Decor",
+    brand: "Samsung",
+    img: "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=800",
+  },
 
   // --- Sports & Fitness: Athletic Footwear ---
   {
     title: "Nike Air Max 270 Running Sneakers",
     desc: "Lightweight mesh running shoes featuring large Max Air heel unit for responsive cushioning.",
-    price: 160,
-    disc: 129,
+    price: 5400,
+    disc: 4650,
     rate: 4.7,
     count: 64,
     stock: 55,
@@ -652,8 +750,8 @@ const rawProducts = [
   {
     title: "Nike Air Force 1 Low White Classic",
     desc: "Iconic crisp white leather court sneakers with durable rubber cupsole and timeless look.",
-    price: 115,
-    disc: 99,
+    price: 4600,
+    disc: 3990,
     rate: 4.9,
     count: 140,
     stock: 70,
@@ -666,8 +764,8 @@ const rawProducts = [
   {
     title: "Adidas Ultraboost Light Running",
     desc: "High-energy-return running shoes built with Primeknit upper and Continental rubber grip.",
-    price: 180,
-    disc: 145,
+    price: 5800,
+    disc: 4950,
     rate: 4.8,
     count: 58,
     stock: 42,
@@ -680,8 +778,8 @@ const rawProducts = [
   {
     title: "Adidas Samba OG Classic Sneakers",
     desc: "Heritage low-profile leather and suede sneakers with gum sole for everyday street style.",
-    price: 110,
-    disc: 95,
+    price: 4200,
+    disc: 3650,
     rate: 4.8,
     count: 87,
     stock: 46,
@@ -696,8 +794,8 @@ const rawProducts = [
   {
     title: "Nike Adjustable Training Dumbbell Set",
     desc: "Compact rubber-coated dumbbell pair with knurled steel grip for home strength workouts.",
-    price: 129,
-    disc: 105,
+    price: 3400,
+    disc: 2850,
     rate: 4.6,
     count: 29,
     stock: 30,
@@ -710,8 +808,8 @@ const rawProducts = [
   {
     title: "Adidas High-Density Non-Slip Yoga Mat",
     desc: "Extra-thick cushioned exercise mat with carrying strap for yoga, stretching, and core work.",
-    price: 45,
-    disc: 35,
+    price: 1250,
+    disc: 980,
     rate: 4.5,
     count: 42,
     stock: 65,
@@ -726,8 +824,8 @@ const rawProducts = [
   {
     title: "LOreal Revitalift Hyaluronic Acid Serum",
     desc: "Hydrating daily facial serum formulated with pure hyaluronic acid to plump and smooth skin.",
-    price: 32,
-    disc: 25,
+    price: 680,
+    disc: 540,
     rate: 4.7,
     count: 76,
     stock: 80,
@@ -740,8 +838,8 @@ const rawProducts = [
   {
     title: "LOreal Men Expert Hydra Energetic Wash",
     desc: "Refreshing daily face cleanser enriched with vitamin C to fight fatigue and dullness.",
-    price: 18,
-    disc: 14,
+    price: 360,
+    disc: 295,
     rate: 4.5,
     count: 51,
     stock: 90,
@@ -754,8 +852,8 @@ const rawProducts = [
   {
     title: "LOreal Elvive Total Repair Hair Mask",
     desc: "Deep-conditioning hair treatment designed to strengthen damaged hair and restore shine.",
-    price: 24,
-    disc: 19,
+    price: 420,
+    disc: 345,
     rate: 4.6,
     count: 63,
     stock: 75,
@@ -764,6 +862,20 @@ const rawProducts = [
     sub: "Skincare & Grooming",
     brand: "LOreal",
     img: "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=800",
+  },
+  {
+    title: "LOreal UV Defender Matte Sunscreen SPF50",
+    desc: "Lightweight non-greasy daily sun protection fluid with niacinamide for shine control.",
+    price: 550,
+    disc: 450,
+    rate: 4.7,
+    count: 49,
+    stock: 70,
+    sold: 38,
+    cat: "Beauty & Personal Care",
+    sub: "Skincare & Grooming",
+    brand: "LOreal",
+    img: "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800",
   },
 ];
 
@@ -776,19 +888,19 @@ const seedDatabase = async () => {
     for (const cat of categoriesData) {
       const doc = await categoryModel.findOneAndUpdate(
         { name: cat.name },
-        { $setOnInsert: cat },
+        { $set: cat },
         { upsert: true, new: true },
       );
       savedCategories[cat.name] = doc;
     }
 
-    // 2. Brands
+    // 2. Brands (استخدمنا $set عشان يحدث صورة Samsung)
     const savedBrands = {};
     for (const brand of brandsData) {
       const doc = await brandModel.findOneAndUpdate(
         { name: brand.name },
         {
-          $setOnInsert: {
+          $set: {
             name: brand.name,
             slug: makeSlug(brand.name),
             logo: brand.logo,
@@ -807,7 +919,7 @@ const seedDatabase = async () => {
       const doc = await subCategoryModel.findOneAndUpdate(
         { name: sub.name },
         {
-          $setOnInsert: {
+          $set: {
             name: sub.name,
             slug: makeSlug(sub.name),
             category: parentCat._id,
@@ -819,12 +931,12 @@ const seedDatabase = async () => {
       savedSubCategories[sub.name] = doc;
     }
 
-    // 4. Products (45 منتج)
+    // 4. Products (51 منتج بأسعار مصرية معقولة)
     for (const item of rawProducts) {
       await productModel.findOneAndUpdate(
         { title: item.title },
         {
-          $setOnInsert: {
+          $set: {
             title: item.title,
             slug: makeSlug(item.title),
             description: item.desc,
@@ -850,7 +962,7 @@ const seedDatabase = async () => {
     for (const coupon of couponsData) {
       await couponModel.findOneAndUpdate(
         { code: coupon.code },
-        { $setOnInsert: coupon },
+        { $set: coupon },
         { upsert: true, new: true },
       );
     }
