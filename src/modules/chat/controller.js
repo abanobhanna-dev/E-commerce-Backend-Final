@@ -232,7 +232,7 @@ const extractMaxPrice = (text) => {
   return Number.isFinite(num) && num > 0 ? num : null;
 };
 
-const matchIntentProducts = (products, text) => {
+const matchIntentProducts = (products, text, categoryMap) => {
   const lower = text.toLowerCase();
   const matchedIntent = intentCatalog.find((group) =>
     group.keywords.some((kw) => lower.includes(kw)),
@@ -243,7 +243,9 @@ const matchIntentProducts = (products, text) => {
   return products.filter((p) => {
     const titleLower = String(p.title || "").toLowerCase();
     const descLower = String(p.description || "").toLowerCase();
-    const catLower = String(p.category?.name || "").toLowerCase();
+    const catName =
+      categoryMap.get(String(p.category || p.categories || "")) || "";
+    const catLower = catName.toLowerCase();
 
     return matchedIntent.tokens.some(
       (token) =>
@@ -270,6 +272,33 @@ const sanitizeReplyText = (text) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
+const buildFallbackReply = (products, isArabic) => {
+  if (!products.length) {
+    return isArabic
+      ? "عذراً، لا توجد منتجات مطابقة لطلبك حالياً."
+      : "Sorry, no matching products are currently available.";
+  }
+
+  const lines = products.slice(0, 4).map((p) => {
+    const price = getEffectivePrice(p).toLocaleString();
+    const stockText =
+      typeof p.stock === "number"
+        ? p.stock > 0
+          ? isArabic
+            ? `متوفر (${p.stock} قطعة)`
+            : `In stock (${p.stock})`
+          : isArabic
+            ? "غير متوفر حالياً"
+            : "Out of stock"
+        : "";
+    return `- ${p.title}: ${price} EGP ${stockText ? `(${stockText})` : ""}`;
+  });
+
+  return isArabic
+    ? `إليك أبرز المنتجات المطابقة المتوفرة في المتجر:\n${lines.join("\n")}`
+    : `Here are the top matching products available in our store:\n${lines.join("\n")}`;
+};
+
 export const sendChatMessage = async (req, res, next) => {
   try {
     const { message } = req.body;
@@ -281,24 +310,26 @@ export const sendChatMessage = async (req, res, next) => {
       });
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const cleanText = message.trim();
+    const isArabic = /[\u0600-\u06FF]/.test(cleanText);
     const maxPrice = extractMaxPrice(cleanText);
 
     const [allProducts, categories, brands] = await Promise.all([
-      productModel
-        .find()
-        .populate("category", "name")
-        .populate("brand", "name")
-        .select(
-          "title description price priceAfterDiscount rateAvg stock imageCover category brand _id",
-        )
-        .lean(),
+      productModel.find().lean(),
       categoryModel.find().select("name _id").lean(),
       brandModel.find().select("name _id").lean(),
     ]);
 
-    const intentMatched = matchIntentProducts(allProducts, cleanText);
+    const categoryMap = new Map(
+      categories.map((c) => [String(c._id), c.name || ""]),
+    );
+    const brandMap = new Map(brands.map((b) => [String(b._id), b.name || ""]));
+
+    const intentMatched = matchIntentProducts(
+      allProducts,
+      cleanText,
+      categoryMap,
+    );
     const hasSpecificIntent = intentMatched !== null;
 
     let candidateProducts = hasSpecificIntent ? intentMatched : allProducts;
@@ -309,11 +340,11 @@ export const sendChatMessage = async (req, res, next) => {
       );
     }
 
-    // لو المستخدم طلب نوع منتج محدد أو حد سعر ولم يوجد أي منتج مطابق فعلياً
-    if ((hasSpecificIntent || maxPrice !== null) && candidateProducts.length === 0) {
-      const isArabic = /[\u0600-\u06FF]/.test(cleanText);
+    if (
+      (hasSpecificIntent || maxPrice !== null) &&
+      candidateProducts.length === 0
+    ) {
       let noMatchReply;
-
       if (hasSpecificIntent && maxPrice !== null) {
         noMatchReply = isArabic
           ? `عذراً، لا توجد منتجات مطابقة لطلبك بسعر ${maxPrice.toLocaleString()} جنيه أو أقل حالياً في المتجر.`
@@ -342,8 +373,8 @@ export const sendChatMessage = async (req, res, next) => {
     const compactCatalog = candidateProducts.slice(0, 25).map((p) => ({
       id: String(p._id),
       title: p.title,
-      category: p.category?.name || "",
-      brand: p.brand?.name || "",
+      category: categoryMap.get(String(p.category || p.categories || "")) || "",
+      brand: brandMap.get(String(p.brand || "")) || "",
       price: p.price,
       priceAfterDiscount:
         p.priceAfterDiscount && Number(p.priceAfterDiscount) > 0
@@ -354,7 +385,13 @@ export const sendChatMessage = async (req, res, next) => {
       rateAvg: p.rateAvg,
     }));
 
-    const prompt = `
+    let cleanReply = "";
+    let finalProducts = [];
+
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+      const prompt = `
 You are the official AI shopping assistant for "FreshCart" E-Commerce store.
 
 STRICT RULES:
@@ -373,51 +410,44 @@ User Message:
 ${cleanText}
 `;
 
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        temperature: 0.1,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            reply: {
-              type: Type.STRING,
-              description:
-                "Clean, accurate response to the customer without raw IDs or markdown asterisks/backticks.",
+      const response = await ai.models.generateContent({
+        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        contents: prompt,
+        config: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: { type: Type.STRING },
+              recommendedProductIds: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
             },
-            recommendedProductIds: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description:
-                "Exact product IDs from the provided list that match the request and were recommended.",
-            },
+            required: ["reply", "recommendedProductIds"],
           },
-          required: ["reply", "recommendedProductIds"],
         },
-      },
-    });
+      });
 
-    let parsed;
-    try {
-      parsed = JSON.parse(response.text);
-    } catch {
-      parsed = {
-        reply: response.text || "عذراً، حدث خطأ أثناء معالجة طلبك.",
-        recommendedProductIds: [],
-      };
+      const parsed = JSON.parse(response.text);
+      finalProducts = (parsed.recommendedProductIds || [])
+        .map((id) => productsById.get(String(id)))
+        .filter(Boolean);
+      cleanReply = sanitizeReplyText(parsed.reply);
+    } catch (aiErr) {
+      console.error("Chat AI fallback triggered:", aiErr?.message || aiErr);
+      finalProducts = candidateProducts.slice(0, 4);
+      cleanReply = buildFallbackReply(finalProducts, isArabic);
     }
 
-    let finalProducts = (parsed.recommendedProductIds || [])
-      .map((id) => productsById.get(String(id)))
-      .filter(Boolean);
-
-    if (finalProducts.length === 0 && hasSpecificIntent && candidateProducts.length > 0) {
+    if (finalProducts.length === 0 && candidateProducts.length > 0) {
       finalProducts = candidateProducts.slice(0, 4);
     }
 
-    const cleanReply = sanitizeReplyText(parsed.reply);
+    if (!cleanReply) {
+      cleanReply = buildFallbackReply(finalProducts, isArabic);
+    }
 
     return res.status(200).json({
       status: "success",
