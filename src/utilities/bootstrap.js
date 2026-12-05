@@ -12,7 +12,9 @@ import subCategoryRoutes from "../modules/subCategory/subCategory.routes.js";
 import userRoutes from "../modules/user/user.routes.js";
 import { AppError } from "./AppError.js";
 import chatRouter from "../modules/chat/chat.routes.js";
+import wishlistRouter from "../modules/wishlist/wishlist.routes.js";
 const bootstrap = (app) => {
+  app.use("/api/v1/wishlist", wishlistRouter);
   app.set("query parser", "extended"); //to allow nested query like price[gt]=100
   app.use("/api/v1/chat", chatRouter);
   app.use("/api/v1/categories", categoryRoutes);
