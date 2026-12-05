@@ -1,12 +1,10 @@
 export class ApiFeatures {
   constructor(mongooseQuery, queryString) {
-    {
-      this.mongooseQuery = mongooseQuery;
-      this.queryString = queryString;
-    }
+    this.mongooseQuery = mongooseQuery;
+    this.queryString = queryString;
   }
   paginate() {
-    const PAGE_LIMIT = 5;
+    const PAGE_LIMIT = this.queryString.limit * 1 || 50;
     let page = this.queryString.page * 1 || 1;
     if (page < 1) page = 1;
     const skip = (page - 1) * PAGE_LIMIT;
@@ -15,13 +13,16 @@ export class ApiFeatures {
   }
   filter() {
     let filterObj = { ...this.queryString };
-    let excludedQuery = ["page", "sort", "fields", "keyword"];
+    let excludedQuery = ["page", "sort", "fields", "keyword", "limit"];
     excludedQuery.forEach((elm) => {
       delete filterObj[elm];
     });
     //advanced filter like price[gt]=100
     filterObj = JSON.stringify(filterObj);
-    filterObj = filterObj.replace(/\b(gt|gte|lte|lt)\b/g,(match) => `$${match}`);
+    filterObj = filterObj.replace(
+      /\b(gt|gte|lte|lt)\b/g,
+      (match) => `$${match}`,
+    );
     filterObj = JSON.parse(filterObj);
     this.mongooseQuery.find(filterObj);
     return this;
@@ -51,4 +52,4 @@ export class ApiFeatures {
     }
     return this;
   }
-} 
+}
