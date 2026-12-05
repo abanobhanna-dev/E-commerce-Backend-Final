@@ -15,27 +15,38 @@ const createOrderService = async (userId, shippingAddress) => {
       throw new AppError("Cart is empty", 400);
     }
 
-    for (let item of cart.products) {
+    const orderItems = [];
+
+    for (const item of cart.products) {
       const product = await productModel
         .findById(item.productId)
         .session(session);
 
       if (!product || product.stock < item.quantity) {
-        throw new AppError(`Insufficient stock for product`, 400);
+        throw new AppError("Insufficient stock for product", 400);
       }
+
+      const unitPrice =
+        item.price ?? product.priceAfterDiscount ?? product.price;
+
+      orderItems.push({
+        productId: item.productId,
+        quantity: item.quantity,
+        price: unitPrice,
+        title: product.title || item.title || "Product",
+        imageCover: product.imageCover || item.imageCover || "",
+      });
     }
 
-    const orderItems = cart.products.map((item) => ({
-      productId: item.productId,
-      quantity: item.quantity,
-      price: item.price,
-      title: item.title,
-      imageCover: item.imageCover,
-    }));
+    const calculatedTotal = orderItems.reduce(
+      (sum, entry) => sum + entry.price * entry.quantity,
+      0,
+    );
 
-    const totalPrice = cart.totalPriceAfterDiscount || cart.totalPrice;
+    const totalPrice =
+      cart.totalPriceAfterDiscount || cart.totalPrice || calculatedTotal;
 
-    const order = await orderModel.create(
+    const [order] = await orderModel.create(
       [
         {
           userId,
@@ -48,7 +59,7 @@ const createOrderService = async (userId, shippingAddress) => {
     );
 
     // decrease stock
-    for (let item of cart.products) {
+    for (const item of orderItems) {
       await productModel.findByIdAndUpdate(
         item.productId,
         { $inc: { stock: -item.quantity } },
@@ -56,17 +67,19 @@ const createOrderService = async (userId, shippingAddress) => {
       );
     }
 
-    // 🔥 تفريغ الكارت
+    // 🔥 تفريغ الكارت وتصفير الإجماليات إن وجدت
     cart.products = [];
+    if ("totalPrice" in cart) cart.totalPrice = 0;
+    if ("totalPriceAfterDiscount" in cart) cart.totalPriceAfterDiscount = 0;
     await cart.save({ session });
 
     await session.commitTransaction();
-    session.endSession();
+    await session.endSession();
 
-    return order[0];
+    return order;
   } catch (error) {
     await session.abortTransaction();
-    session.endSession();
+    await session.endSession();
     throw error;
   }
 };
