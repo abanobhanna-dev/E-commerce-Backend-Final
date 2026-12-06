@@ -1,529 +1,171 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { productModel } from "../../../database/models/product.model.js";
-import { categoryModel } from "../../../database/models/category.model.js";
-import { brandModel } from "../../../database/models/brand.model.js";
+import {
+  searchProductsInDb,
+  buildSafeFallbackReply,
+} from "../../services/chat.services.js";
 
-const intentCatalog = [
-  {
-    keywords: [
-      "لابتوب",
-      "لاب توب",
-      "لاب",
-      "laptop",
-      "macbook",
-      "notebook",
-      "كمبيوتر",
-    ],
-    tokens: [
-      "laptop",
-      "macbook",
-      "notebook",
-      "book4",
-      "xps",
-      "g15",
-      "victus",
-      "legion",
-      "pavilion",
-      "thinkpad",
-      "ideapad",
-      "zenbook",
-      "vivobook",
-      "inspiron",
-      "latitude",
-      "matebook",
-      "omen",
-      "nitro",
-      "predator",
-      "rog",
-      "tuf",
-    ],
-  },
-  {
-    keywords: [
-      "موبايل",
-      "موبايلات",
-      "هاتف",
-      "تليفون",
-      "فون",
-      "phone",
-      "iphone",
-      "galaxy",
-      "samsung",
-    ],
-    tokens: [
-      "phone",
-      "iphone",
-      "galaxy",
-      "xperia",
-      "flip",
-      "fold",
-      "pixel",
-      "redmi",
-      "realme",
-      "oppo",
-      "vivo",
-      "oneplus",
-      "note",
-    ],
-  },
-  {
-    keywords: [
-      "سماعة",
-      "سماعات",
-      "هيدفون",
-      "ايربودز",
-      "headphones",
-      "airpods",
-      "buds",
-      "audio",
-    ],
-    tokens: [
-      "headphones",
-      "headset",
-      "airpods",
-      "buds",
-      "wh-1000",
-      "earbuds",
-      "audio",
-    ],
-  },
-  {
-    keywords: ["ماوس", "كيبورد", "mouse", "keyboard"],
-    tokens: ["mouse", "keyboard", "mx master", "superlight", "keychron"],
-  },
-  {
-    keywords: [
-      "بلايستيشن",
-      "العاب",
-      "ألعاب",
-      "جيمنج",
-      "playstation",
-      "gaming",
-      "ps5",
-      "ps4",
-      "xbox",
-    ],
-    tokens: ["playstation", "ps5", "ps4", "xbox", "gaming", "controller"],
-  },
-  {
-    keywords: ["جزمة", "حذاء", "كوتشي", "سنيكرز", "shoes", "sneakers"],
-    tokens: [
-      "shoes",
-      "sneakers",
-      "ultraboost",
-      "samba",
-      "air max",
-      "air force",
-      "running",
-      "trainer",
-    ],
-  },
-  {
-    keywords: [
-      "هدوم",
-      "ملابس",
-      "تيشيرت",
-      "هودي",
-      "جاكيت",
-      "بنطلون",
-      "فستان",
-      "clothes",
-      "dress",
-      "hoodie",
-      "trousers",
-      "shirt",
-    ],
-    tokens: [
-      "hoodie",
-      "chino",
-      "blazer",
-      "trousers",
-      "overshirt",
-      "fleece",
-      "track",
-      "dress",
-      "shirt",
-      "t-shirt",
-      "tee",
-      "jacket",
-      "pants",
-      "jeans",
-      "coat",
-    ],
-  },
-  {
-    keywords: [
-      "كتاب",
-      "كتب",
-      "رواية",
-      "روايات",
-      "ادوات",
-      "أدوات",
-      "مكتبية",
-      "book",
-      "books",
-      "stationery",
-    ],
-    tokens: [
-      "book",
-      "books",
-      "novel",
-      "atomic",
-      "clean code",
-      "pragmatic",
-      "notebook",
-      "pen",
-      "stationery",
-    ],
-  },
-  {
-    keywords: [
-      "اثاث",
-      "أثاث",
-      "كنبة",
-      "ركنة",
-      "كرسي",
-      "مكتب",
-      "مطبخ",
-      "sofa",
-      "chair",
-      "desk",
-      "lamp",
-    ],
-    tokens: [
-      "sofa",
-      "desk",
-      "chair",
-      "armchair",
-      "lamp",
-      "dinnerware",
-      "microwave",
-      "table",
-    ],
-  },
-  {
-    keywords: [
-      "عناية",
-      "بشرة",
-      "سيروم",
-      "غسول",
-      "شعر",
-      "serum",
-      "hair",
-      "skin",
-    ],
-    tokens: ["serum", "wash", "hair", "skin", "revitalift", "elvive", "cream"],
-  },
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: { timeout: 25000 },
+});
+
+const MODELS = [
+  process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
 ];
 
-const getEffectivePrice = (p) =>
-  p.priceAfterDiscount &&
-  Number(p.priceAfterDiscount) > 0 &&
-  Number(p.priceAfterDiscount) < Number(p.price)
-    ? Number(p.priceAfterDiscount)
-    : Number(p.price || 0);
-
-const extractMaxPrice = (text) => {
-  const match = text.match(
-    /(?:أقل من|اقل من|تحت|بحد أقصى|بحد اقصى|under|below|less than|max)\s*(\d[\d,]*)/i,
-  );
-  if (!match) return null;
-  const num = Number(match[1].replace(/,/g, ""));
-  return Number.isFinite(num) && num > 0 ? num : null;
+const searchProductsTool = {
+  name: "searchProducts",
+  description:
+    "Search the FreshCart store database for products by keyword (product name, category, or brand), price range, stock availability, or sorting.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      keyword: {
+        type: Type.STRING,
+        description:
+          "Search keyword such as product type, name, category, or brand (e.g. laptop, phone, headphones, shoes, or Arabic equivalent)",
+      },
+      minPrice: {
+        type: Type.NUMBER,
+        description: "Minimum effective price in EGP",
+      },
+      maxPrice: {
+        type: Type.NUMBER,
+        description: "Maximum effective price in EGP",
+      },
+      inStockOnly: {
+        type: Type.BOOLEAN,
+        description: "Set to true if user asks only for available/in-stock items",
+      },
+      sortBy: {
+        type: Type.STRING,
+        description:
+          "Optional sort order: price_asc, price_desc, rating_desc, or default",
+      },
+    },
+  },
 };
 
-const matchIntentProducts = (products, text, categoryMap) => {
-  const lower = text.toLowerCase();
-  const matchedIntent = intentCatalog.find((group) =>
-    group.keywords.some((kw) => lower.includes(kw)),
-  );
+const SYSTEM_INSTRUCTION =
+  "You are the shopping assistant for FreshCart online store. " +
+  "Reply in the exact same language the customer uses (Arabic if Arabic, English if English). " +
+  "Whenever the user asks about products, recommendations, prices, budgets, categories, or availability, call the searchProducts tool first. " +
+  "Only mention products returned by searchProducts. Never invent products, prices, discounts, or availability. " +
+  "If searchProducts returns 0 products, clearly state that no matching products were found without inventing alternatives. " +
+  "Do not print raw database IDs in the text reply.";
 
-  if (!matchedIntent) return null;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  return products.filter((p) => {
-    const titleLower = String(p.title || "").toLowerCase();
-    const descLower = String(p.description || "").toLowerCase();
-    const catName =
-      categoryMap.get(String(p.category || p.categories || "")) || "";
-    const catLower = catName.toLowerCase();
-
-    return matchedIntent.tokens.some(
-      (token) =>
-        titleLower.includes(token) ||
-        catLower.includes(token) ||
-        (token.length >= 5 && descLower.includes(token)),
-    );
-  });
-};
-
-const sanitizeReplyText = (text) =>
-  String(text || "")
-    .replace(/\*\*/g, "")
-    .replace(/`/g, "")
-    .split("\n")
-    .filter(
-      (line) =>
-        !/^\s*\*?\s*(رقم المنتج|معرف المنتج|product\s*id|id)\s*[:：]/i.test(
-          line,
-        ),
-    )
-    .join("\n")
-    .replace(/\(\s*(?:ID|رقم المنتج)\s*[:：][^)]*\)/gi, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-
-const buildFallbackReply = (products, isArabic, isExactMatch = true) => {
-  if (!products.length || !isExactMatch) {
-    return isArabic
-      ? "عذراً، هذا المنتج غير متوفر حالياً في متجر FreshCart. يمكنك سؤالي عن المنتجات المتوفرة مثل اللابتوبات، الهواتف، السماعات، أو المنتجات ضمن ميزانية محددة."
-      : "Sorry, this item is not currently available in FreshCart. Ask me about available laptops, phones, headphones, or items within a specific budget.";
+async function generateWithRetry(contents, config, models) {
+  let lastError;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents,
+          config,
+        });
+        return { response, model };
+      } catch (err) {
+        lastError = err;
+        const status = err?.status;
+        if (status === 400 || status === 401 || status === 403) {
+          throw err;
+        }
+        if (status === 404) {
+          break;
+        }
+        await sleep(1000);
+      }
+    }
   }
+  throw lastError || new Error("Gemini model unavailable");
+}
 
-  const lines = products.slice(0, 4).map((p) => {
-    const price = getEffectivePrice(p).toLocaleString();
-    const stockText =
-      typeof p.stock === "number"
-        ? p.stock > 0
-          ? isArabic
-            ? `متوفر ${p.stock} قطعة`
-            : `In stock: ${p.stock}`
-          : isArabic
-            ? "غير متوفر حالياً"
-            : "Out of stock"
-        : "";
-    return stockText
-      ? `- ${p.title}: ${price} EGP (${stockText})`
-      : `- ${p.title}: ${price} EGP`;
-  });
-
-  return isArabic
-    ? `إليك المنتجات المتوفرة المطابقة لطلبك:\n${lines.join("\n")}`
-    : `Here are the matching products available in our store:\n${lines.join("\n")}`;
-};
+const formatSuggestedProducts = (rawProducts = []) =>
+  rawProducts.slice(0, 5).map((p) => ({
+    _id: p._id,
+    title: p.title,
+    price: p.price,
+    priceAfterDiscount: p.priceAfterDiscount,
+    rateAvg: p.rateAvg ?? p.ratingsAverage,
+    stock: p.stock ?? p.quantity,
+    imageCover: p.imageCover,
+  }));
 
 export const sendChatMessage = async (req, res, next) => {
   try {
     const { message } = req.body;
 
-    if (!message || !message.trim()) {
+    if (!message || typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         status: "fail",
         message: "Please provide a message field.",
       });
     }
 
-    const cleanText = message.trim();
-    const isArabic = /[\u0600-\u06FF]/.test(cleanText);
-    const maxPrice = extractMaxPrice(cleanText);
+    const cleanMessage = message.trim();
+    const isArabic = /[\u0600-\u06FF]/.test(cleanMessage);
 
-    const [allProducts, categories, brands] = await Promise.all([
-      productModel.find().lean(),
-      categoryModel.find().select("name _id").lean(),
-      brandModel.find().select("name _id").lean(),
-    ]);
+    const contents = [
+      { role: "user", parts: [{ text: cleanMessage }] },
+    ];
 
-    const categoryMap = new Map(
-      categories.map((c) => [String(c._id), c.name || ""]),
-    );
-    const brandMap = new Map(brands.map((b) => [String(b._id), b.name || ""]));
+    const config = {
+      systemInstruction: SYSTEM_INSTRUCTION,
+      temperature: 0.1,
+      tools: [{ functionDeclarations: [searchProductsTool] }],
+    };
 
-    const intentMatched = matchIntentProducts(
-      allProducts,
-      cleanText,
-      categoryMap,
-    );
-    const hasSpecificIntent = intentMatched !== null;
+    const first = await generateWithRetry(contents, config, MODELS);
+    const firstResponse = first.response;
+    const functionCall = firstResponse.functionCalls?.[0];
 
-    const stopWords = new Set([
-      "عايز",
-      "عاوز",
-      "محتاج",
-      "رشح",
-      "لي",
-      "ليه",
-      "منتج",
-      "منتجات",
-      "متوفر",
-      "متوفرة",
-      "سعر",
-      "بكام",
-      "في",
-      "من",
-      "على",
-      "عن",
-      "او",
-      "أو",
-      "و",
-      "the",
-      "a",
-      "an",
-      "for",
-      "me",
-      "show",
-      "find",
-      "want",
-      "need",
-    ]);
-
-    const queryTokens = cleanText
-      .toLowerCase()
-      .replace(/[^\u0600-\u06FFa-z0-9\s]/gi, " ")
-      .split(/\s+/)
-      .filter((w) => w.length >= 2 && !stopWords.has(w));
-
-    const keywordMatches = allProducts.filter((p) => {
-      const hay = `${p.title || ""} ${p.description || ""} ${
-        categoryMap.get(String(p.category || p.categories || "")) || ""
-      } ${brandMap.get(String(p.brand || "")) || ""}`.toLowerCase();
-      return queryTokens.some((tok) => hay.includes(tok));
-    });
-
-    const hasDirectKeywordMatch =
-      queryTokens.length > 0 && keywordMatches.length > 0;
-    const isGenuineMatch =
-      hasSpecificIntent || maxPrice !== null || hasDirectKeywordMatch;
-
-    if (!isGenuineMatch) {
+    if (!functionCall || functionCall.name !== "searchProducts") {
       return res.status(200).json({
         status: "success",
-        reply: buildFallbackReply([], isArabic, false),
+        reply: firstResponse.text || "",
         suggestedProducts: [],
       });
     }
 
-    let candidateProducts = hasSpecificIntent
-      ? intentMatched
-      : hasDirectKeywordMatch
-        ? keywordMatches
-        : allProducts;
+    const searchResult = await searchProductsInDb(functionCall.args ?? {});
+    const toolPayload = {
+      count: searchResult.count,
+      products: searchResult.products,
+    };
 
-    if (maxPrice !== null) {
-      candidateProducts = candidateProducts.filter(
-        (p) => getEffectivePrice(p) <= maxPrice,
-      );
-    }
-
-    if (
-      (hasSpecificIntent || maxPrice !== null || hasDirectKeywordMatch) &&
-      candidateProducts.length === 0
-    ) {
-      let noMatchReply;
-      if (hasSpecificIntent && maxPrice !== null) {
-        noMatchReply = isArabic
-          ? `عذراً، لا توجد منتجات مطابقة لطلبك بسعر ${maxPrice.toLocaleString()} جنيه أو أقل حالياً في المتجر.`
-          : `Sorry, no matching products under ${maxPrice.toLocaleString()} EGP are currently available in our store.`;
-      } else if (hasSpecificIntent || hasDirectKeywordMatch) {
-        noMatchReply = isArabic
-          ? "عذراً، هذا المنتج غير متوفر حالياً في متجر FreshCart."
-          : "Sorry, this product is not currently available in FreshCart.";
-      } else {
-        noMatchReply = isArabic
-          ? `عذراً، لا توجد منتجات متوفرة بسعر ${maxPrice.toLocaleString()} جنيه أو أقل حالياً.`
-          : `Sorry, no products are currently available for ${maxPrice.toLocaleString()} EGP or less.`;
-      }
-
-      return res.status(200).json({
-        status: "success",
-        reply: noMatchReply,
-        suggestedProducts: [],
-      });
-    }
-
-    const productsById = new Map(
-      candidateProducts.map((p) => [String(p._id), p]),
-    );
-
-    const compactCatalog = candidateProducts.slice(0, 25).map((p) => ({
-      id: String(p._id),
-      title: p.title,
-      category: categoryMap.get(String(p.category || p.categories || "")) || "",
-      brand: brandMap.get(String(p.brand || "")) || "",
-      price: p.price,
-      priceAfterDiscount:
-        p.priceAfterDiscount && Number(p.priceAfterDiscount) > 0
-          ? Number(p.priceAfterDiscount)
-          : null,
-      effectivePrice: getEffectivePrice(p),
-      stock: p.stock,
-      rateAvg: p.rateAvg,
-    }));
-
-    let cleanReply = "";
-    let finalProducts = [];
-
-    try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-      const prompt = `
-You are the official AI shopping assistant for "FreshCart" E-Commerce store.
-
-STRICT RULES:
-1. Reply in the EXACT same language as the user message (Arabic if Arabic, English if English).
-2. Rely ONLY on the provided "Filtered Store Products" list below. Every price, discount, stock status, or product name MUST come strictly from this list.
-3. If the user set a maximum budget (${maxPrice ?? "none"}), ONLY recommend items from the list whose effectivePrice is <= ${maxPrice}.
-4. Do NOT print raw database IDs, do NOT use ** or \` markdown symbols, and keep formatting clean and easy to read.
-5. In "recommendedProductIds", include ONLY exact IDs from the provided list that you actually recommended (up to 5 items).
-
-Store Categories: ${JSON.stringify(categories.map((c) => c.name))}
-Store Brands: ${JSON.stringify(brands.map((b) => b.name))}
-Filtered Store Products (${compactCatalog.length} items):
-${JSON.stringify(compactCatalog)}
-
-User Message:
-${cleanText}
-`;
-
-      const response = await ai.models.generateContent({
-        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              reply: { type: Type.STRING },
-              recommendedProductIds: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-            },
-            required: ["reply", "recommendedProductIds"],
+    contents.push(firstResponse.candidates[0].content);
+    contents.push({
+      role: "user",
+      parts: [
+        {
+          functionResponse: {
+            name: functionCall.name,
+            response: { result: toolPayload },
           },
         },
-      });
+      ],
+    });
 
-      const parsed = JSON.parse(response.text);
-      finalProducts = (parsed.recommendedProductIds || [])
-        .map((id) => productsById.get(String(id)))
-        .filter(Boolean);
-      cleanReply = sanitizeReplyText(parsed.reply);
-    } catch (aiErr) {
-      console.error("Chat AI fallback triggered:", aiErr?.message || aiErr);
-      finalProducts = candidateProducts.slice(0, 4);
-      cleanReply = buildFallbackReply(finalProducts, isArabic, true);
+    let finalReply = "";
+    try {
+      const second = await generateWithRetry(contents, config, [first.model]);
+      finalReply = second.response.text || "";
+    } catch {
+      finalReply = buildSafeFallbackReply(toolPayload, isArabic);
     }
 
-    if (finalProducts.length === 0 && candidateProducts.length > 0) {
-      finalProducts = candidateProducts.slice(0, 4);
-    }
-
-    if (!cleanReply) {
-      cleanReply = buildFallbackReply(finalProducts, isArabic, true);
+    if (!finalReply.trim()) {
+      finalReply = buildSafeFallbackReply(toolPayload, isArabic);
     }
 
     return res.status(200).json({
       status: "success",
-      reply: cleanReply,
-      suggestedProducts: finalProducts.slice(0, 5).map((p) => ({
-        _id: p._id,
-        title: p.title,
-        price: p.price,
-        priceAfterDiscount: p.priceAfterDiscount,
-        rateAvg: p.rateAvg,
-        stock: p.stock,
-        imageCover: p.imageCover,
-      })),
+      reply: finalReply,
+      suggestedProducts: formatSuggestedProducts(searchResult.rawProducts),
     });
   } catch (error) {
     next(error);
