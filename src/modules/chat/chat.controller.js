@@ -1,7 +1,6 @@
 import { getStoreCatalogForAI } from "../../services/chat.services.js";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 
 const formatSuggestedProducts = (ids = [], productById) =>
   ids
@@ -19,6 +18,47 @@ const formatSuggestedProducts = (ids = [], productById) =>
       imageCover: p.imageCover,
     }));
 
+async function pickAvailableGroqModel(apiKey) {
+  if (process.env.GROQ_MODEL?.trim()) {
+    return process.env.GROQ_MODEL.trim();
+  }
+
+  const res = await fetch(`${GROQ_BASE_URL}/models`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Groq models: ${res.status}`);
+  }
+
+  const data = await res.json();
+  const ids = (data?.data || [])
+    .map((m) => m.id)
+    .filter(
+      (id) =>
+        id &&
+        !/whisper|tts|guard|safeguard|embed|vision|orpheus|playai/i.test(id),
+    );
+
+  const preferredPatterns = [
+    /llama-3\.3-70b/i,
+    /llama-3\.1-70b/i,
+    /gpt-oss-120b/i,
+    /qwen.*32b/i,
+    /llama-4/i,
+    /llama-3\.1-8b/i,
+    /gemma/i,
+  ];
+
+  for (const pattern of preferredPatterns) {
+    const match = ids.find((id) => pattern.test(id));
+    if (match) return match;
+  }
+
+  if (ids.length > 0) return ids[0];
+  throw new Error("No active chat models available on this Groq account.");
+}
+
 export const chatController = async (req, res) => {
   try {
     const { message } = req.body || {};
@@ -32,30 +72,34 @@ export const chatController = async (req, res) => {
 
     const cleanMessage = message.trim();
     const isArabic = /[\u0600-\u06FF]/.test(cleanMessage);
+    const apiKey = process.env.GROQ_API_KEY?.trim();
 
-    if (!process.env.GROQ_API_KEY) {
+    if (!apiKey) {
       return res.status(500).json({
         success: false,
         message: "GROQ_API_KEY is missing on the server.",
       });
     }
 
-    const { compactCatalog, productById } = await getStoreCatalogForAI();
+    const [{ compactCatalog, productById }, modelId] = await Promise.all([
+      getStoreCatalogForAI(),
+      pickAvailableGroqModel(apiKey),
+    ]);
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000);
 
     let groqResponse;
     try {
-      groqResponse = await fetch(GROQ_URL, {
+      groqResponse = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: GROQ_MODEL,
+          model: modelId,
           temperature: 0.1,
           response_format: { type: "json_object" },
           messages: [
@@ -83,7 +127,7 @@ export const chatController = async (req, res) => {
 
     if (!groqResponse.ok) {
       const errText = await groqResponse.text();
-      console.error("Groq API error:", groqResponse.status, errText);
+      console.error("Groq API error:", groqResponse.status, modelId, errText);
       return res.status(502).json({
         success: false,
         message: "Groq assistant returned an error.",
