@@ -1,7 +1,8 @@
-import express from "express";
-import { sendChatMessage } from "./controller.js";
-const chatRouter = express.Router();
+import { Router } from "express";
+import { chatController } from "./chat.controller.js";
 
-chatRouter.post("/", sendChatMessage);
+const router = Router();
 
-export default chatRouter;
+router.post("/", chatController);
+
+export default router;
