@@ -31,11 +31,22 @@ const synonymMap = {
     "ايربودز",
     "airpods",
     "buds",
-    "audio",
+    "headset",
+    "sony",
   ],
   keyboard: ["كيبورد", "لوحة مفاتيح", "mx keys", "mechanical"],
   mouse: ["ماوس", "فأرة", "mx master", "superlight"],
-  shoes: ["جزمة", "حذاء", "كوتشي", "سنيكرز", "sneakers", "ultraboost", "samba"],
+  shoes: [
+    "جزمة",
+    "حزمة",
+    "حذاء",
+    "كوتشي",
+    "كوتش",
+    "سنيكرز",
+    "sneakers",
+    "ultraboost",
+    "samba",
+  ],
   clothes: [
     "هدوم",
     "ملابس",
@@ -75,7 +86,10 @@ const expandKeywords = (rawKeyword) => {
   for (const [engKey, variants] of Object.entries(synonymMap)) {
     const allTerms = [engKey, ...variants];
     const hit = allTerms.some(
-      (term) => cleaned.includes(term) || baseParts.includes(term),
+      (term) =>
+        cleaned === term.toLowerCase() ||
+        cleaned.includes(term.toLowerCase()) ||
+        baseParts.includes(term.toLowerCase()),
     );
     if (hit) {
       allTerms.forEach((t) => expanded.add(t.toLowerCase()));

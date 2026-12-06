@@ -1,58 +1,11 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import {
   searchProductsInDb,
   extractQueryFromMessage,
   buildSafeFallbackReply,
 } from "../../services/chat.services.js";
 
-const MODELS = [
-  process.env.GEMINI_MODEL || "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-];
-
-const searchProductsTool = {
-  name: "searchProducts",
-  description:
-    "Search the FreshCart store database for products by keyword (product name, category, or brand), price range, stock availability, or sorting.",
-  parameters: {
-    type: Type.OBJECT,
-    properties: {
-      keyword: {
-        type: Type.STRING,
-        description:
-          "Search keyword such as product type, name, category, or brand (e.g. laptop, phone, headphones, shoes, or Arabic equivalent)",
-      },
-      minPrice: {
-        type: Type.NUMBER,
-        description: "Minimum effective price in EGP",
-      },
-      maxPrice: {
-        type: Type.NUMBER,
-        description: "Maximum effective price in EGP",
-      },
-      inStockOnly: {
-        type: Type.BOOLEAN,
-        description:
-          "Set to true if user asks only for available/in-stock items",
-      },
-      sortBy: {
-        type: Type.STRING,
-        description:
-          "Optional sort order: price_asc, price_desc, rating_desc, or default",
-      },
-    },
-  },
-};
-
-const SYSTEM_INSTRUCTION =
-  "You are the shopping assistant for FreshCart online store. " +
-  "Reply in the exact same language the customer uses (Arabic if Arabic, English if English). " +
-  "Whenever the user asks about products, recommendations, prices, budgets, categories, or availability, call the searchProducts tool first. " +
-  "Only mention products returned by searchProducts. Never invent products, prices, discounts, or availability. " +
-  "If searchProducts returns 0 products, clearly state that no matching products were found without inventing alternatives. " +
-  "Do not print raw database IDs in the text reply.";
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 
 const formatSuggestedProducts = (rawProducts = []) =>
   rawProducts.slice(0, 5).map((p) => ({
@@ -65,119 +18,43 @@ const formatSuggestedProducts = (rawProducts = []) =>
     imageCover: p.imageCover,
   }));
 
-async function tryGeminiAssistant(cleanMessage) {
+async function polishReplyWithGemini(cleanMessage, searchResult, isArabic) {
   if (!process.env.GEMINI_API_KEY) {
-    return null;
+    return buildSafeFallbackReply(searchResult, isArabic);
   }
 
   const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
-    httpOptions: { timeout: 15000 },
+    httpOptions: { timeout: 8000 },
   });
 
-  const config = {
-    systemInstruction: SYSTEM_INSTRUCTION,
-    temperature: 0.1,
-    tools: [{ functionDeclarations: [searchProductsTool] }],
-  };
+  const compactProducts = (searchResult.products || []).slice(0, 5).map((p) => ({
+    title: p.title,
+    price: p.effectivePrice ?? p.price,
+    category: p.category,
+    brand: p.brand,
+    stock: p.stock,
+  }));
 
-  const contents = [{ role: "user", parts: [{ text: cleanMessage }] }];
-
-  let firstResponse = null;
-  let usedModel = null;
-
-  for (const model of MODELS) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        firstResponse = await ai.models.generateContent({
-          model,
-          contents,
-          config,
-        });
-        usedModel = model;
-        break;
-      } catch (err) {
-        const status = err?.status;
-        if (status === 400 || status === 401 || status === 403) {
-          return null;
-        }
-        if (status === 404) {
-          break;
-        }
-        await sleep(800);
-      }
-    }
-    if (firstResponse) break;
-  }
-
-  if (!firstResponse) {
-    return null;
-  }
-
-  const functionCall = firstResponse.functionCalls?.[0];
-  if (!functionCall || functionCall.name !== "searchProducts") {
-    const directText = firstResponse.text?.trim();
-    if (!directText) return null;
-    return {
-      reply: directText,
-      suggestedProducts: [],
-    };
-  }
-
-  const searchResult = await searchProductsInDb(functionCall.args ?? {});
-  const toolPayload = {
-    count: searchResult.count,
-    products: searchResult.products,
-  };
-
-  const candidateContent = firstResponse.candidates?.[0]?.content;
-  if (!candidateContent) {
-    return {
-      reply: buildSafeFallbackReply(
-        toolPayload,
-        /[\u0600-\u06FF]/.test(cleanMessage),
-      ),
-      suggestedProducts: formatSuggestedProducts(searchResult.rawProducts),
-    };
-  }
-
-  contents.push(candidateContent);
-  contents.push({
-    role: "user",
-    parts: [
-      {
-        functionResponse: {
-          name: functionCall.name,
-          response: { result: toolPayload },
-        },
-      },
-    ],
-  });
+  const prompt =
+    `Customer message: "${cleanMessage}"\n` +
+    `Language: ${isArabic ? "Arabic" : "English"}\n` +
+    `Matching count: ${searchResult.count}\n` +
+    `Products from database (ONLY use these): ${JSON.stringify(compactProducts)}\n` +
+    `Write a short, helpful shopping assistant reply in the customer's language using ONLY the products above. ` +
+    `If count is 0, clearly say no matching products were found. Do not invent any product or price.`;
 
   try {
-    const secondResponse = await ai.models.generateContent({
-      model: usedModel,
-      contents,
-      config,
+    const response = await ai.models.generateContent({
+      model: PRIMARY_MODEL,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: { temperature: 0.1 },
     });
-    const finalText = secondResponse.text?.trim();
-    return {
-      reply:
-        finalText ||
-        buildSafeFallbackReply(
-          toolPayload,
-          /[\u0600-\u06FF]/.test(cleanMessage),
-        ),
-      suggestedProducts: formatSuggestedProducts(searchResult.rawProducts),
-    };
+
+    const text = response?.text?.trim();
+    return text || buildSafeFallbackReply(searchResult, isArabic);
   } catch {
-    return {
-      reply: buildSafeFallbackReply(
-        toolPayload,
-        /[\u0600-\u06FF]/.test(cleanMessage),
-      ),
-      suggestedProducts: formatSuggestedProducts(searchResult.rawProducts),
-    };
+    return buildSafeFallbackReply(searchResult, isArabic);
   }
 }
 
@@ -194,36 +71,29 @@ export const sendChatMessage = async (req, res) => {
 
     const cleanMessage = message.trim();
     const isArabic = /[\u0600-\u06FF]/.test(cleanMessage);
-
-    try {
-      const aiResult = await tryGeminiAssistant(cleanMessage);
-      if (aiResult && aiResult.reply) {
-        return res.status(200).json({
-          status: "success",
-          reply: aiResult.reply,
-          suggestedProducts: aiResult.suggestedProducts ?? [],
-        });
-      }
-    } catch (aiError) {
-      console.error("Gemini assistant fallback triggered:", aiError?.message);
-    }
-
     const extracted = extractQueryFromMessage(cleanMessage);
-    if (extracted.hasProductIntent) {
-      const searchResult = await searchProductsInDb(extracted.params);
+
+    if (!extracted.hasProductIntent) {
       return res.status(200).json({
         status: "success",
-        reply: buildSafeFallbackReply(searchResult, isArabic),
-        suggestedProducts: formatSuggestedProducts(searchResult.rawProducts),
+        reply: isArabic
+          ? "أهلاً بك في FreshCart! اسألني عن أي منتج أو ميزانية محددة وسأعرض لك المتاح فوراً."
+          : "Welcome to FreshCart! Ask me about any product or budget and I'll show you what's available.",
+        suggestedProducts: [],
       });
     }
 
+    const searchResult = await searchProductsInDb(extracted.params);
+    const reply = await polishReplyWithGemini(
+      cleanMessage,
+      searchResult,
+      isArabic,
+    );
+
     return res.status(200).json({
       status: "success",
-      reply: isArabic
-        ? "أهلاً بك في FreshCart! يمكنك سؤالي عن أي منتج أو ميزانية محددة وسأعرض لك المتاح فوراً."
-        : "Welcome to FreshCart! Ask me about any product or budget and I'll show you what's available.",
-      suggestedProducts: [],
+      reply,
+      suggestedProducts: formatSuggestedProducts(searchResult.rawProducts),
     });
   } catch (error) {
     console.error("Chat controller error:", error?.message);
