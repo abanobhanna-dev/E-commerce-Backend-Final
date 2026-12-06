@@ -185,12 +185,76 @@ export const searchProductsInDb = async ({
   };
 };
 
+export const extractQueryFromMessage = (message = "") => {
+  const lower = String(message).toLowerCase();
+
+  let maxPrice;
+  const maxMatch = lower.match(
+    /(?:تحت|أقل من|اقل من|بحد أقصى|بحد اقصى|under|below|max(?:imum)?)\s*[:\-]?\s*(\d[\d,]*)/i,
+  );
+  if (maxMatch?.[1]) {
+    maxPrice = Number(maxMatch[1].replace(/,/g, ""));
+  }
+
+  let minPrice;
+  const minMatch = lower.match(
+    /(?:فوق|أكثر من|اكثر من|أعلى من|اعلى من|من)\s*(\d[\d,]*)|(?:above|over|min(?:imum)?)\s*[:\-]?\s*(\d[\d,]*)/i,
+  );
+  const rawMin = minMatch?.[1] || minMatch?.[2];
+  if (rawMin) {
+    minPrice = Number(rawMin.replace(/,/g, ""));
+  }
+
+  let sortBy = "default";
+  if (/أرخص|ارخص|cheapest|lowest price|price_asc/.test(lower)) {
+    sortBy = "price_asc";
+  } else if (/أغلى|اغلى|most expensive|highest price|price_desc/.test(lower)) {
+    sortBy = "price_desc";
+  } else if (
+    /أعلى تقييم|اعلى تقييم|best rated|top rated|rating_desc/.test(lower)
+  ) {
+    sortBy = "rating_desc";
+  }
+
+  const inStockOnly = /متوفر|موجود|in stock|available/.test(lower);
+
+  let keyword = "";
+  for (const [engKey, variants] of Object.entries(synonymMap)) {
+    const allTerms = [engKey, ...variants];
+    if (allTerms.some((term) => lower.includes(term.toLowerCase()))) {
+      keyword = engKey;
+      break;
+    }
+  }
+
+  const hasProductIntent =
+    Boolean(keyword) ||
+    maxPrice !== undefined ||
+    minPrice !== undefined ||
+    sortBy !== "default" ||
+    inStockOnly ||
+    /منتج|منتجات|رشح|عايز|محتاج|سعر|بكام|product|products|recommend|buy|price/.test(
+      lower,
+    );
+
+  return {
+    hasProductIntent,
+    params: {
+      keyword: keyword || undefined,
+      minPrice,
+      maxPrice,
+      inStockOnly,
+      sortBy,
+    },
+  };
+};
+
 export const buildSafeFallbackReply = (result, isArabic = true) => {
   const list = result?.products ?? [];
   if (!list.length) {
     return isArabic
-      ? "مفيش منتجات مطابقة لبحثك حالياً."
-      : "No matching products were found.";
+      ? "مفيش منتجات مطابقة لبحثك حالياً في FreshCart."
+      : "No matching products were found in FreshCart.";
   }
 
   const lines = list.slice(0, 5).map((p) => {
@@ -201,6 +265,6 @@ export const buildSafeFallbackReply = (result, isArabic = true) => {
   });
 
   return isArabic
-    ? `لقيت ${result.count} منتج:\n${lines.join("\n")}`
-    : `Found ${result.count} product(s):\n${lines.join("\n")}`;
+    ? `لقيت ${result.count} منتج مطابق لطلبك:\n${lines.join("\n")}`
+    : `Found ${result.count} matching product(s):\n${lines.join("\n")}`;
 };
