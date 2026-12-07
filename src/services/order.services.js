@@ -1,6 +1,7 @@
 import { cartModel } from "../../database/models/cart.model.js";
 import { orderModel } from "../../database/models/order.model.js";
 import { productModel } from "../../database/models/product.model.js";
+import { userModel } from "../../database/models/user.model.js";
 import { AppError } from "../utilities/AppError.js";
 import mongoose from "mongoose";
 
@@ -116,7 +117,9 @@ const updateOrderService = async (id, status) => {
 
 const deleteOrderService = async (id) => {
   const order = await orderModel.findById(id);
-  if (order.isDeleted === true) throw new AppError("Order not found", 404);
+  if (!order || order.isDeleted === true) {
+    throw new AppError("Order not found", 404);
+  }
   order.isDeleted = true;
   await order.save();
   return order;
@@ -170,6 +173,7 @@ const cancelOrderService = async (id, userId) => {
     throw error;
   }
 };
+
 export {
   createOrderService,
   getOrderService,

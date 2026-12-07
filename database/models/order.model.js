@@ -49,7 +49,14 @@ const orderSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending","paid","processing","shipped","delivered","cancelled"],
+      enum: [
+        "pending",
+        "paid",
+        "processing",
+        "shipped",
+        "delivered",
+        "cancelled",
+      ],
       default: "pending",
     },
 
@@ -59,9 +66,12 @@ const orderSchema = new Schema(
       type: Boolean,
       default: false,
     },
- 
   },
   { timestamps: true },
 );
+
+orderSchema.pre("find", function () {
+  this.where({ isDeleted: { $ne: true } });
+});
 
 export const orderModel = model("Order", orderSchema);
