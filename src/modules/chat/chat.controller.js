@@ -1,4 +1,9 @@
-import { getStoreCatalogForAI } from "../../services/chat.services.js";
+import jwt from "jsonwebtoken";
+import { userModel } from "../../../database/models/user.model.js";
+import {
+  getStoreCatalogForAI,
+  getUserOrdersForAI,
+} from "../../services/chat.services.js";
 
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 
@@ -17,6 +22,58 @@ const formatSuggestedProducts = (ids = [], productById) =>
       stock: p.stock ?? p.quantity,
       imageCover: p.imageCover,
     }));
+
+function extractRawToken(req) {
+  const headerToken = req.headers?.token;
+  if (typeof headerToken === "string" && headerToken.trim()) {
+    return headerToken.trim();
+  }
+
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader === "string" && authHeader.trim()) {
+    const cleaned = authHeader.trim();
+    if (/^Bearer\s+/i.test(cleaned)) {
+      return cleaned.replace(/^Bearer\s+/i, "").trim();
+    }
+    return cleaned;
+  }
+
+  return null;
+}
+
+async function resolveOptionalUser(req) {
+  const token = extractRawToken(req);
+  if (!token || !process.env.SECRET_KEY) {
+    return { user: null, isAuthenticated: false };
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.SECRET_KEY);
+    const userId = decoded?.id || decoded?._id || decoded?.userId;
+    if (!userId) {
+      return { user: null, isAuthenticated: false };
+    }
+
+    const user = await userModel.findById(userId).lean();
+    if (!user) {
+      return { user: null, isAuthenticated: false };
+    }
+
+    if (user.passwordChangeAt && decoded?.iat) {
+      const changePasswordDate = parseInt(
+        new Date(user.passwordChangeAt).getTime() / 1000,
+        10,
+      );
+      if (changePasswordDate > decoded.iat) {
+        return { user: null, isAuthenticated: false };
+      }
+    }
+
+    return { user, isAuthenticated: true };
+  } catch {
+    return { user: null, isAuthenticated: false };
+  }
+}
 
 async function pickAvailableGroqModel(apiKey) {
   if (process.env.GROQ_MODEL?.trim()) {
@@ -81,10 +138,16 @@ export const chatController = async (req, res) => {
       });
     }
 
-    const [{ compactCatalog, productById }, modelId] = await Promise.all([
-      getStoreCatalogForAI(),
-      pickAvailableGroqModel(apiKey),
-    ]);
+    const [{ compactCatalog, productById }, modelId, authState] =
+      await Promise.all([
+        getStoreCatalogForAI(),
+        pickAvailableGroqModel(apiKey),
+        resolveOptionalUser(req),
+      ]);
+
+    const userOrders = authState.isAuthenticated
+      ? await getUserOrdersForAI(authState.user._id)
+      : [];
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000);
@@ -106,17 +169,22 @@ export const chatController = async (req, res) => {
             {
               role: "system",
               content:
-                "You are the smart shopping assistant for FreshCart online store. " +
-                "You receive the real store catalog as JSON. " +
-                "Understand the customer's intent naturally in Arabic or English (synonyms, dialects, typos, categories, brands, budgets, cheapest, highest rated). " +
-                "Select ONLY matching products from the provided catalog and put their exact `id` strings in `productIds` (max 5). " +
-                "If nothing matches what the customer asked for (e.g., chair when none exist), return `productIds: []` and apologize politely in the customer's language without suggesting unrelated products. " +
-                "Never invent products, prices, or IDs, and never put raw IDs in `reply`. " +
+                "You are the smart shopping and order assistant for FreshCart online store. " +
+                "You receive the real store catalog and (when authenticated) the current customer's real orders as JSON. " +
+                "Understand the customer's intent naturally in Arabic or English (synonyms, dialects, typos, categories, brands, budgets, cheapest, highest rated, order status, order items, latest order). " +
+                "For product questions: select ONLY matching products from `Store Catalog` and put their exact `id` strings in `productIds` (max 5). If nothing matches, return `productIds: []` and apologize politely in the customer's language without suggesting unrelated products. " +
+                "For order questions: if `isAuthenticated` is true, answer accurately from `User Orders` (status, totalOrderPrice, paymentMethod, items, orderNumber, createdAt) and return `productIds: []` unless the user also asked for products. If `isAuthenticated` is false, politely ask the customer to log in first to view their orders and return `productIds: []`. If `isAuthenticated` is true and `User Orders` is empty, say they have no orders yet and return `productIds: []`. " +
+                "Never invent products, prices, orders, or IDs, and never put raw database IDs in `reply`. " +
                 'Respond strictly as JSON: {"reply": "...", "productIds": ["..."]}.',
             },
             {
               role: "user",
-              content: `Store Catalog:\n${JSON.stringify(compactCatalog)}\n\nCustomer Message: "${cleanMessage}"`,
+              content: JSON.stringify({
+                isAuthenticated: authState.isAuthenticated,
+                storeCatalog: compactCatalog,
+                userOrders,
+                customerMessage: cleanMessage,
+              }),
             },
           ],
         }),

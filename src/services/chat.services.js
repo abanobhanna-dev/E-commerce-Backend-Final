@@ -1,6 +1,7 @@
 import { productModel } from "../../database/models/product.model.js";
 import { categoryModel } from "../../database/models/category.model.js";
 import { brandModel } from "../../database/models/brand.model.js";
+import { orderModel } from "../../database/models/order.model.js";
 
 export const getEffectivePrice = (product) => {
   const price = Number(product?.price ?? 0);
@@ -34,8 +35,7 @@ export const getStoreCatalogForAI = async () => {
       id,
       title: p.title,
       price: getEffectivePrice(p),
-      category:
-        categoryMap.get(String(p.category || p.categories || "")) || "",
+      category: categoryMap.get(String(p.category || p.categories || "")) || "",
       brand: brandMap.get(String(p.brand || "")) || "",
       stock: p.stock ?? p.quantity ?? 0,
       rating: p.rateAvg ?? p.ratingsAverage ?? 0,
@@ -43,4 +43,29 @@ export const getStoreCatalogForAI = async () => {
   });
 
   return { compactCatalog, productById };
+};
+
+export const getUserOrdersForAI = async (userId) => {
+  if (!userId) return [];
+
+  const orders = await orderModel
+    .find({ userId })
+    .sort({ createdAt: -1 })
+    .limit(10)
+    .lean();
+
+  return orders.map((order, index) => ({
+    orderNumber: `#${String(order._id).slice(-6).toUpperCase()}`,
+    orderIndex: index + 1,
+    status: order.status,
+    totalOrderPrice: order.totalOrderPrice,
+    paymentMethod: order.paymentMethod,
+    shippingCity: order.shippingAddress?.city || "",
+    createdAt: order.createdAt,
+    items: (order.orderItems || []).map((item) => ({
+      title: item.title,
+      quantity: item.quantity,
+      price: item.price,
+    })),
+  }));
 };
