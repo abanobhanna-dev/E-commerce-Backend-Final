@@ -1,5 +1,6 @@
 import { cartModel } from "../../database/models/cart.model.js";
 import { productModel } from "../../database/models/product.model.js";
+import { couponModel } from "../../database/models/coupon.model.js";
 import { AppError } from "../utilities/AppError.js";
 
 const addToCartService = async (userId, productId) => {
@@ -40,12 +41,16 @@ const addToCartService = async (userId, productId) => {
   await cart.save();
   return cart;
 };
-const getCartService=async(userId)=>{
- const cart = await cartModel.findOne({ userId })
- .populate("products.productId", "title price imageCover stock");
+
+const getCartService = async (userId) => {
+  const cart = await cartModel
+    .findOne({ userId })
+    .populate("products.productId", "title price imageCover stock")
+    .populate("coupon", "code discount expires");
   if (!cart) throw new AppError("Cart is empty", 404);
-  return cart
-}
+  return cart;
+};
+
 const updateCartItemService = async (userId, productId, quantity) => {
   if (quantity < 0) {
     throw new AppError("Quantity cannot be negative", 400);
@@ -84,7 +89,7 @@ const updateCartItemService = async (userId, productId, quantity) => {
 
 const deleteCartItemService = async (userId, productId) => {
   const cart = await cartModel.findOne({ userId });
-  if (!cart) return next(new AppError("Cart not found", 404));
+  if (!cart) throw new AppError("Cart not found", 404);
 
   const itemIndex = cart.products.findIndex(
     (item) => item.productId.toString() === productId,
@@ -98,4 +103,57 @@ const deleteCartItemService = async (userId, productId) => {
   return cart;
 };
 
-export { addToCartService, updateCartItemService, deleteCartItemService,getCartService };
+const applyCouponService = async (userId, code) => {
+  if (!code || !String(code).trim()) {
+    throw new AppError("Coupon code is required", 400);
+  }
+
+  const normalizedCode = String(code).trim();
+
+  const coupon = await couponModel.findOne({
+    code: { $regex: new RegExp(`^${normalizedCode}$`, "i") },
+  });
+
+  if (!coupon) {
+    throw new AppError("Invalid coupon code", 404);
+  }
+
+  if (new Date(coupon.expires).getTime() < Date.now()) {
+    throw new AppError("Coupon has expired", 400);
+  }
+
+  const cart = await cartModel.findOne({ userId });
+  if (!cart || !cart.products || cart.products.length === 0) {
+    throw new AppError("Cart is empty", 404);
+  }
+
+  const subtotal =
+    cart.totalPrice ||
+    cart.products.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+  const discountAmount = (subtotal * Number(coupon.discount)) / 100;
+  const totalAfterDiscount = Math.max(
+    0,
+    Number((subtotal - discountAmount).toFixed(2)),
+  );
+
+  cart.coupon = coupon._id;
+  cart.totalPriceAfterDiscount = totalAfterDiscount;
+
+  await cart.save();
+
+  const updatedCart = await cartModel
+    .findById(cart._id)
+    .populate("products.productId", "title price imageCover stock")
+    .populate("coupon", "code discount expires");
+
+  return updatedCart;
+};
+
+export {
+  addToCartService,
+  updateCartItemService,
+  deleteCartItemService,
+  getCartService,
+  applyCouponService,
+};

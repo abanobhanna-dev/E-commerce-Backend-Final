@@ -15,6 +15,8 @@ cartRouter
   )
   .get(protectedRoute, cart.getCart);
 
+cartRouter.route("/applyCoupon").post(protectedRoute, cart.applyCoupon);
+
 cartRouter
   .route("/:productId")
   .put(
