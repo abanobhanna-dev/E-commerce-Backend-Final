@@ -14,14 +14,14 @@ const signInService = async (body) => {
   const { email, password } = body;
   let user = await userModel.findOne({ email });
   if (user && bcrypt.compareSync(password, user.password)) {
-    let token = jwt.sign({ name: user.name, email: user.email, id: user._id, role: user.role },
+    let token = jwt.sign(
+      { name: user.name, email: user.email, id: user._id, role: user.role },
       process.env.SECRET_KEY,
     );
-    return token
-  }else{
-    throw new AppError("error in email or password ",404)
+    return token;
+  } else {
+    throw new AppError("error in email or password ", 404);
   }
-
 };
 const updateUserService = async (id, body) => {
   const { name, email, role } = body;
@@ -36,13 +36,11 @@ const updateUserService = async (id, body) => {
   return newUser;
 };
 const changePasswordService = async (id, body) => {
-  body.passwordChangeAt = Date.now();
-  let user = await userModel.findByIdAndUpdate(
-    id,
-    { password: body.password, passwordChangeAt: body.passwordChangeAt },
-    { new: true },
-  );
+  const user = await userModel.findById(id);
   if (!user) throw new AppError("user not found", 404);
+
+  user.password = body.password;
+  user.passwordChangeAt = new Date();
   await user.save();
   return user;
 };
