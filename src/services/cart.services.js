@@ -3,6 +3,11 @@ import { productModel } from "../../database/models/product.model.js";
 import { couponModel } from "../../database/models/coupon.model.js";
 import { AppError } from "../utilities/AppError.js";
 
+const resetCartDiscount = (cart) => {
+  cart.coupon = undefined;
+  cart.totalPriceAfterDiscount = undefined;
+};
+
 const addToCartService = async (userId, productId) => {
   const product = await productModel.findById(productId);
   if (!product) {
@@ -38,6 +43,7 @@ const addToCartService = async (userId, productId) => {
     });
   }
 
+  resetCartDiscount(cart);
   await cart.save();
   return cart;
 };
@@ -83,6 +89,7 @@ const updateCartItemService = async (userId, productId, quantity) => {
     cart.products[itemIndex].quantity = quantity;
   }
 
+  resetCartDiscount(cart);
   await cart.save();
   return cart;
 };
@@ -99,6 +106,8 @@ const deleteCartItemService = async (userId, productId) => {
     throw new AppError("Product not found in cart", 404);
   }
   cart.products.splice(itemIndex, 1);
+
+  resetCartDiscount(cart);
   await cart.save();
   return cart;
 };
@@ -127,9 +136,10 @@ const applyCouponService = async (userId, code) => {
     throw new AppError("Cart is empty", 404);
   }
 
-  const subtotal =
-    cart.totalPrice ||
-    cart.products.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const subtotal = cart.products.reduce(
+    (acc, item) => acc + Number(item.price) * Number(item.quantity),
+    0,
+  );
 
   const discountAmount = (subtotal * Number(coupon.discount)) / 100;
   const totalAfterDiscount = Math.max(
